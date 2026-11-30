@@ -58,7 +58,7 @@ export function SchemaDroits({
         <h3 className="font-bold">Sites visibles par profil</h3>
         <p className="mb-3 text-sm text-texte-2">
           Barres à l&apos;échelle des {totalSites} sites. Les profils marqués « affectations » ne voient que les sites cochés
-          pour eux dans l&apos;onglet Stagiaires et sites (ou, pour les CSTC et contrôleurs MOE, à l&apos;étape 3).
+          pour eux dans l&apos;onglet Affectations.
         </p>
         <div className="space-y-2">
           {profils.map((p) => {

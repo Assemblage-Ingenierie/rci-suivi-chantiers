@@ -1,15 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Search } from "lucide-react";
+import { Fragment, useMemo, useState } from "react";
+import { Pencil, Search } from "lucide-react";
 import { LIBELLES_ROLES, type RoleUtilisateur } from "@/lib/constants";
 import { ORDRE_PROFILS } from "@/lib/profils";
 import { ActionsCompte } from "./ActionsCompte";
+import { EditionCompte } from "./EditionCompte";
 
 export type CompteAdmin = {
   id: string;
   nom: string;
   connexion: string;
+  telephone: string;
   role: RoleUtilisateur;
   statut: string;
   lot_moe_id: number | null;
@@ -30,6 +32,7 @@ export function ListeComptes({ comptes, moi }: { comptes: CompteAdmin[]; moi: st
   const [role, setRole] = useState<RoleUtilisateur | "">("");
   const [statut, setStatut] = useState("");
   const [recherche, setRecherche] = useState("");
+  const [edite, setEdite] = useState<string | null>(null);
 
   const parRole = useMemo(() => {
     const m = new Map<string, number>();
@@ -96,7 +99,8 @@ export function ListeComptes({ comptes, moi }: { comptes: CompteAdmin[]; moi: st
           </thead>
           <tbody className="divide-y divide-bordure">
             {liste.map((c) => (
-              <tr key={c.id} className={c.statut === "en_attente" ? "bg-alerte-clair/40" : ""}>
+              <Fragment key={c.id}>
+              <tr className={c.statut === "en_attente" ? "bg-alerte-clair/40" : ""}>
                 <td className="px-3 py-2 font-semibold">{c.nom || "—"}</td>
                 <td className="px-3 py-2">{c.connexion}</td>
                 <td className="px-3 py-2">{LIBELLES_ROLES[c.role]}</td>
@@ -121,9 +125,28 @@ export function ListeComptes({ comptes, moi }: { comptes: CompteAdmin[]; moi: st
                   </span>
                 </td>
                 <td className="px-3 py-2">
-                  <ActionsCompte id={c.id} statut={c.statut} estMoi={c.id === moi} />
+                  <span className="inline-flex items-center gap-1.5">
+                    <ActionsCompte id={c.id} statut={c.statut} estMoi={c.id === moi} />
+                    {c.id !== moi && (
+                      <button
+                        type="button"
+                        onClick={() => setEdite(edite === c.id ? null : c.id)}
+                        className="inline-flex items-center gap-1 rounded-champ px-2 py-0.5 text-xs font-semibold text-accent ring-1 ring-bordure hover:bg-surface-2"
+                      >
+                        <Pencil className="h-3 w-3" /> Modifier
+                      </button>
+                    )}
+                  </span>
                 </td>
               </tr>
+              {edite === c.id && (
+                <tr>
+                  <td colSpan={6} className="p-0">
+                    <EditionCompte compte={c} fermer={() => setEdite(null)} />
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             ))}
             {liste.length === 0 && (
               <tr>

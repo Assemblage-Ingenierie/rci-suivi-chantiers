@@ -26,6 +26,7 @@ pour mémoire : il n'est plus utilisé.
 | `migrations/20261202100000_dqe_alertes.sql` | Avancement pondéré par les montants du DQE (classe + latrines), corps d'état, date de début des sites, paramètres des alertes, 5 positions de plus |
 | `migrations/20261203100000_role_stagiaire_ug.sql` | Nouveau rôle « stagiaire UG » (à exécuter seul, avant le suivant) |
 | `migrations/20261203100100_stagiaires_ug.sql` | Droits des stagiaires UG : leurs sites, fiche UG seulement |
+| `migrations/20261204100000_administration.sql` | Administration : création des comptes CSTC et code PIN, recalcul après modification des montants DQE |
 | `seed/comptes_test.sql` | 7 comptes de test (développement uniquement) |
 | `seed/donnees_fictives.sql` | Visites et commentaires fictifs sur les 387 sites (test uniquement, rejouable) |
 | `installation.sql` | **Script unique pour une base vierge** (généré : réinitialisation + toutes les migrations) |
@@ -60,7 +61,8 @@ nouvelles migrations, dans l'ordre, chacune dans une nouvelle requête :
 `20261127100000_tableau_de_bord_v2.sql`, `20261128100000_suivi_remplissage.sql`,
 `20261129100000_suivi_attendu.sql`, `20261130100000_performances.sql`,
 `20261201100000_entreprises_positions.sql`, `20261202100000_dqe_alertes.sql`,
-`20261203100000_role_stagiaire_ug.sql` (seul) puis `20261203100100_stagiaires_ug.sql`.
+`20261203100000_role_stagiaire_ug.sql` (seul), `20261203100100_stagiaires_ug.sql` puis
+`20261204100000_administration.sql`.
 Elles sont rejouables. Ensuite, en test, `seed/donnees_fictives.sql`.
 
 `installation.sql` est généré à partir de `migrations/` par

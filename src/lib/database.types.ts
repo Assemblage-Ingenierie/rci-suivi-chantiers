@@ -407,6 +407,18 @@ export type Database = {
       }
     }
     Functions: {
+      chantierci_admin_creer_cstc: {
+        Args: { p_identifiant: string; p_pin: string; p_nom: string; p_telephone: string; p_site: string | null }
+        Returns: string
+      }
+      chantierci_admin_pin_cstc: {
+        Args: { p_profil: string; p_pin: string }
+        Returns: undefined
+      }
+      chantierci_admin_recalculer_poids_lots: {
+        Args: Record<string, never>
+        Returns: undefined
+      }
       chantierci_evolution_avancement: {
         Args: { p_lot_moe?: number | null }
         Returns: { date_ref: string; avancement: number | null }[]
