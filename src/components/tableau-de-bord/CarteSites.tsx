@@ -46,7 +46,18 @@ function popup(s: SiteTableau): string {
   </div>`;
 }
 
-export default function CarteSites({ sites }: { sites: SiteTableau[] }) {
+export default function CarteSites({
+  sites,
+  lotsMoe = [],
+  lotMoe = null,
+  onLotMoe,
+}: {
+  sites: SiteTableau[];
+  /** Lots MOE proposés en filtre dans la carte agrandie (même filtre que le périmètre de la page). */
+  lotsMoe?: { id: number; nom: string; regions: string[] }[];
+  lotMoe?: number | null;
+  onLotMoe?: (id: number | null) => void;
+}) {
   const conteneur = useRef<HTMLDivElement>(null);
   const carte = useRef<L.Map | null>(null);
   const couche = useRef<L.LayerGroup | null>(null);
@@ -143,6 +154,30 @@ export default function CarteSites({ sites }: { sites: SiteTableau[] }) {
             </button>
           ))}
         </div>
+        {pleinEcran && onLotMoe && lotsMoe.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label="Filtrer par lot MOE">
+            <span className="mr-1 text-texte-2">MOE :</span>
+            {[null, ...lotsMoe.map((m) => m.id)].map((id) => {
+              const m = lotsMoe.find((x) => x.id === id);
+              return (
+                <button
+                  key={id ?? "tous"}
+                  type="button"
+                  role="radio"
+                  aria-checked={lotMoe === id}
+                  onClick={() => onLotMoe(id)}
+                  title={m ? `${m.nom} — ${m.regions.join(", ")}` : "Tous les lots MOE"}
+                  className={`rounded-full px-3 py-1 ring-1 ${
+                    lotMoe === id ? "bg-accent text-sur-accent ring-accent" : "bg-surface ring-bordure hover:bg-surface-2"
+                  }`}
+                >
+                  {m ? `Lot MOE ${m.id}` : "Tous"}
+                </button>
+              );
+            })}
+            <span className="ml-1 text-xs text-texte-3">{sites.length} sites</span>
+          </div>
+        )}
         <button type="button" onClick={() => setPleinEcran((p) => !p)} className="bouton-secondaire ml-auto !px-3 !py-1">
           {pleinEcran ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
           {pleinEcran ? "Réduire" : "Plein écran"}
