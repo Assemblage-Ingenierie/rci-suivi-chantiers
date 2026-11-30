@@ -20,7 +20,7 @@ export default async function PageVisite({
   params: { id: string };
   searchParams: { enregistre?: string };
 }) {
-  const profil = await exigerRole(["cstc", "moe_controleur", "moe_chef", "ug", "admin"]);
+  const profil = await exigerRole(["cstc", "moe_controleur", "moe_chef", "ug", "ug_stagiaire", "admin"]);
   const supabase = createClient();
   const { data: visite } = await supabase.from("chantierci_v_visites").select("*").eq("id", params.id).maybeSingle();
   if (!visite) notFound();

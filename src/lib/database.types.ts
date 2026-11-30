@@ -10,7 +10,7 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[]
 
-type Role = "cstc" | "moe_controleur" | "moe_chef" | "ug" | "admin"
+type Role = "cstc" | "moe_controleur" | "moe_chef" | "ug" | "ug_stagiaire" | "admin"
 type StatutCompte = "en_attente" | "actif" | "suspendu"
 type TypeLatrines = "seches" | "a_eau"
 type SourceFormulaire = "cstc" | "moe" | "ug"
@@ -562,7 +562,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      chantierci_role: ["cstc", "moe_controleur", "moe_chef", "ug", "admin"],
+      chantierci_role: ["cstc", "moe_controleur", "moe_chef", "ug", "ug_stagiaire", "admin"],
       chantierci_statut_compte: ["en_attente", "actif", "suspendu"],
       chantierci_type_latrines: ["seches", "a_eau"],
       chantierci_source_formulaire: ["cstc", "moe", "ug"],

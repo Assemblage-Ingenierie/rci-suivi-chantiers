@@ -11,6 +11,8 @@ export function itemsParRole(role: RoleUtilisateur): ItemNav[] {
     case "moe_controleur":
     case "moe_chef":
       return [{ href: "/moe", libelle: "Mes sites", icone: ListChecks }];
+    case "ug_stagiaire":
+      return [{ href: "/collecte", libelle: "Mes sites", icone: ListChecks }];
     case "ug":
       return [
         { href: "/tableau-de-bord", libelle: "Tableau de bord", icone: LayoutDashboard },

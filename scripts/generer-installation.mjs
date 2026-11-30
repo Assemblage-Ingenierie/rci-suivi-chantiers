@@ -12,9 +12,23 @@ const racine = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dossier = path.join(racine, "supabase/migrations");
 const fichiers = readdirSync(dossier).filter((f) => f.endsWith(".sql")).sort();
 
-const parties = fichiers.map(
-  (f) => `-- >>>>>>>>>>>>>>>>>>>> ${f}\n${readFileSync(path.join(dossier, f), "utf8").trim()}\n`
-);
+// Valeurs d'énumération ajoutées par une migration ultérieure (« alter type …
+// add value ») : dans ce script unique, exécuté en une seule transaction, une
+// valeur ajoutée ne peut pas être utilisée aussitôt. On l'intègre donc
+// directement à la création du type ; l'« alter type » devient sans effet.
+const VALEURS_ENUM = [
+  {
+    apres: "  'ug',              -- unité de gestion : tous les sites\n",
+    ajout: "  'ug_stagiaire',    -- stagiaire UG : ses sites (affectations)\n",
+  },
+];
+const parties = fichiers.map((f) => {
+  let contenu = readFileSync(path.join(dossier, f), "utf8").replace(/\r\n/g, "\n").trim();
+  for (const { apres, ajout } of VALEURS_ENUM) {
+    if (contenu.includes(apres) && !contenu.includes(ajout)) contenu = contenu.replace(apres, apres + ajout);
+  }
+  return `-- >>>>>>>>>>>>>>>>>>>> ${f}\n${contenu}\n`;
+});
 
 // Objets de la refonte : supprimés d'abord pour que le script soit rejouable.
 const REINITIALISATION = `-- >>>>>>>>>>>>>>>>>>>> Réinitialisation des objets de la refonte (si déjà installés)

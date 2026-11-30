@@ -73,11 +73,11 @@ verifier("installation rejouable",
 // 5. Les comptes de test s'installent ensuite.
 await db.exec(lire("supabase/seed/comptes_test.sql"));
 verifier("comptes de test installés",
-  (await db.query("select count(*)::int n from public.chantierci_profiles")).rows[0].n === 6);
+  (await db.query("select count(*)::int n from public.chantierci_profiles")).rows[0].n === 7);
 await db.exec(lire("supabase/seed/comptes_test.sql"));
 verifier("comptes de test rejouables",
-  (await db.query("select count(*)::int n from public.chantierci_profiles")).rows[0].n === 6 &&
-  (await db.query("select count(*)::int n from public.chantierci_affectations")).rows[0].n === 17);
+  (await db.query("select count(*)::int n from public.chantierci_profiles")).rows[0].n === 7 &&
+  (await db.query("select count(*)::int n from public.chantierci_affectations")).rows[0].n === 25);
 
 console.log(echecs ? `\n${echecs} ÉCHEC(S)` : "\nInstallation : tous les tests passent.");
 process.exit(echecs ? 1 : 0);

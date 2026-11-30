@@ -9,6 +9,7 @@ export const LIBELLES_ROLES: Record<RoleUtilisateur, string> = {
   moe_controleur: "MOE — Contrôleur des travaux",
   moe_chef: "MOE — Chef de mission",
   ug: "Unité de gestion (UG)",
+  ug_stagiaire: "UG — Stagiaire (collecte)",
   admin: "Administrateur",
 };
 
@@ -17,12 +18,13 @@ export type FamilleProfil = "cstc" | "moe" | "ug" | "admin";
 
 export function familleProfil(role: RoleUtilisateur): FamilleProfil {
   if (role === "moe_controleur" || role === "moe_chef") return "moe";
+  if (role === "ug_stagiaire") return "ug";
   return role;
 }
 
-/** Profils de terrain : interface mobile, sans barre latérale. */
+/** Profils de terrain : interface mobile, sans barre latérale (CSTC, MOE, stagiaires UG). */
 export function estProfilTerrain(role: RoleUtilisateur): boolean {
-  return familleProfil(role) === "cstc" || familleProfil(role) === "moe";
+  return familleProfil(role) === "cstc" || familleProfil(role) === "moe" || role === "ug_stagiaire";
 }
 
 export const LIBELLES_LATRINES: Record<TypeLatrines, string> = {

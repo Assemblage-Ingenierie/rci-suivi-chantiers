@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: { params: { source: string } 
 
 /** Saisie d'un nouveau formulaire (CSTC, MOE ou UG) sur un site. */
 export default async function PageNouveauFormulaire({ params }: { params: { code: string; source: string } }) {
-  const profil = await exigerRole(["cstc", "moe_controleur", "moe_chef", "ug", "admin"]);
+  const profil = await exigerRole(["cstc", "moe_controleur", "moe_chef", "ug", "ug_stagiaire", "admin"]);
   const source = params.source as SourceFormulaire;
   if (!DEFINITIONS[source]) notFound();
   if (!sourcesSaisissables(profil.role).includes(source)) redirect(`/site/${params.code}`);

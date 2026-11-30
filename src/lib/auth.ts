@@ -76,6 +76,8 @@ export function routeParRole(role: RoleUtilisateur): string {
     case "moe_controleur":
     case "moe_chef":
       return "/moe";
+    case "ug_stagiaire":
+      return "/collecte";
     default:
       return "/tableau-de-bord";
   }

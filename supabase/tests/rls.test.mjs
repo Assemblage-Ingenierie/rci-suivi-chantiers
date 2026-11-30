@@ -72,8 +72,8 @@ verifier("compte en attente : 0 lot", (await compte(U.attente, "public.chantierc
 verifier("compte en attente voit son profil", (await compte(U.attente, "public.chantierci_profiles")) === 1);
 verifier("CSTC voit 33 lots", (await compte(U.cstc, "public.chantierci_lots")) === 33);
 verifier("UG ne voit que son profil", (await compte(U.ug, "public.chantierci_profiles")) === 1);
-verifier("admin voit les 6 profils", (await compte(U.admin, "public.chantierci_profiles")) === 6);
-verifier("chef MOE voit les affectations de son lot (17)", (await compte(U.chef, "public.chantierci_affectations")) === 17);
+verifier("admin voit les 7 profils", (await compte(U.admin, "public.chantierci_profiles")) === 7);
+verifier("chef MOE voit les affectations MOE et CSTC de son lot (17, pas celles des stagiaires UG)", (await compte(U.chef, "public.chantierci_affectations")) === 17);
 verifier("CSTC ne voit que son affectation", (await compte(U.cstc, "public.chantierci_affectations")) === 1);
 
 // --- Écritures interdites ------------------------------------------------------------
@@ -121,7 +121,7 @@ verifier("inscription : profil UG en attente accepté", ins.affectedRows === 1);
 // Rechargement du référentiel : la migration de données est rejouable.
 await db.exec(readFileSync(path.join(migrations, "20261124100400_donnees_referentiel.sql"), "utf8"));
 verifier("référentiel rejouable", (await db.query("select count(*)::int n from public.chantierci_sites")).rows[0].n === 387);
-verifier("rejeu : affectations conservées", (await db.query("select count(*)::int n from public.chantierci_affectations")).rows[0].n === 17);
+verifier("rejeu : affectations conservées (17 + 8 du stagiaire UG)", (await db.query("select count(*)::int n from public.chantierci_affectations")).rows[0].n === 25);
 verifier("rejeu : poids modifié par l'admin conservé", Number((await db.query("select poids from public.chantierci_lots where id = 19")).rows[0].poids) === 20);
 
 console.log(echecs ? `\n${echecs} ÉCHEC(S)` : "\nTous les tests passent.");
