@@ -58,10 +58,18 @@ verifier("comptes de test v1 supprimés",
 const politiquesStorage = (await db.query(
   "select policyname, coalesce(qual, '') || coalesce(with_check, '') def from pg_policies where schemaname = 'storage'")).rows;
 verifier("politiques Storage v1 remplacées par celles de la refonte",
-  politiquesStorage.length === 3 && politiquesStorage.every((p) => !/etablissement|chantierci_visites v\s+where v\.etablissement/.test(p.def)),
+  politiquesStorage.length === 7 && politiquesStorage.every((p) => !/etablissement|chantierci_visites v\s+where v\.etablissement/.test(p.def)),
   politiquesStorage.map((p) => p.policyname).join(", "));
 verifier("bucket photos conservé",
   (await db.query("select count(*)::int n from storage.buckets where id = 'chantierci-photos-visites'")).rows[0].n === 1);
+// Documentation : bucket privé, lu par tous sauf le CSTC, modifié par l'admin seul.
+verifier("bucket documentation privé",
+  (await db.query("select count(*)::int n from storage.buckets where id = 'chantierci-documents' and not public")).rows[0].n === 1);
+const politiquesDocs = Object.fromEntries(politiquesStorage.filter((p) => p.policyname.startsWith("chantierci_documents_")).map((p) => [p.policyname, p.def]));
+verifier("documentation : lecture sans le CSTC, écriture admin",
+  /ug_stagiaire/.test(politiquesDocs.chantierci_documents_select ?? "") && !/cstc/.test(politiquesDocs.chantierci_documents_select ?? "") &&
+  ["insert", "update", "delete"].every((a) => /'admin'/.test(politiquesDocs[`chantierci_documents_${a}`] ?? "") && !/'ug'/.test(politiquesDocs[`chantierci_documents_${a}`] ?? "")),
+  JSON.stringify(politiquesDocs).slice(0, 300));
 verifier("387 sites installés",
   (await db.query("select count(*)::int n from public.chantierci_sites")).rows[0].n === 387);
 
