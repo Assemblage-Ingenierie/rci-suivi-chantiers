@@ -12,7 +12,7 @@ export const metadata = { title: `Modifier une visite — ${MARQUE.titreNavigate
 
 /** Modification d'un formulaire (droits : voir lib/formulaires/droits.ts et la RLS). */
 export default async function PageModifierVisite({ params }: { params: { id: string } }) {
-  const profil = await exigerRole(["cstc", "moe_controleur", "moe_chef", "ug", "admin"]);
+  const profil = await exigerRole(["cstc", "moe_controleur", "moe_chef", "ug", "ug_stagiaire", "admin"]);
   const supabase = createClient();
   const { data: visite } = await supabase.from("chantierci_v_visites").select("*").eq("id", params.id).maybeSingle();
   if (!visite) notFound();

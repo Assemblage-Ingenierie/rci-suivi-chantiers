@@ -10,7 +10,7 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[]
 
-type Role = "cstc" | "moe_controleur" | "moe_chef" | "ug" | "admin"
+type Role = "cstc" | "moe_controleur" | "moe_chef" | "ug" | "ug_stagiaire" | "admin"
 type StatutCompte = "en_attente" | "actif" | "suspendu"
 type TypeLatrines = "seches" | "a_eau"
 type SourceFormulaire = "cstc" | "moe" | "ug"
@@ -407,6 +407,18 @@ export type Database = {
       }
     }
     Functions: {
+      chantierci_admin_creer_cstc: {
+        Args: { p_identifiant: string; p_pin: string; p_nom: string; p_telephone: string; p_site: string | null }
+        Returns: string
+      }
+      chantierci_admin_pin_cstc: {
+        Args: { p_profil: string; p_pin: string }
+        Returns: undefined
+      }
+      chantierci_admin_recalculer_poids_lots: {
+        Args: Record<string, never>
+        Returns: undefined
+      }
       chantierci_evolution_avancement: {
         Args: { p_lot_moe?: number | null }
         Returns: { date_ref: string; avancement: number | null }[]
@@ -562,7 +574,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      chantierci_role: ["cstc", "moe_controleur", "moe_chef", "ug", "admin"],
+      chantierci_role: ["cstc", "moe_controleur", "moe_chef", "ug", "ug_stagiaire", "admin"],
       chantierci_statut_compte: ["en_attente", "actif", "suspendu"],
       chantierci_type_latrines: ["seches", "a_eau"],
       chantierci_source_formulaire: ["cstc", "moe", "ug"],

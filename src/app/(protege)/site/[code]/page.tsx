@@ -29,7 +29,7 @@ export default async function PageSite({
   params: { code: string };
   searchParams: { source?: string };
 }) {
-  const profil = await exigerRole(["cstc", "moe_controleur", "moe_chef", "ug", "admin"]);
+  const profil = await exigerRole(["cstc", "moe_controleur", "moe_chef", "ug", "ug_stagiaire", "admin"]);
   const supabase = createClient();
   const site = await chargerSite(supabase, params.code);
   if (!site) notFound();

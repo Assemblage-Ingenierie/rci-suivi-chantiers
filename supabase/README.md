@@ -24,7 +24,10 @@ pour mémoire : il n'est plus utilisé.
 | `migrations/20261130100000_performances.sql` | Performances : avancement enregistré dans chaque formulaire, évolution et remplissage calculés en une passe |
 | `migrations/20261201100000_entreprises_positions.sql` | Entreprises titulaires des lots (provisoires) et positions GPS des sites (cartographie PATEB v4) |
 | `migrations/20261202100000_dqe_alertes.sql` | Avancement pondéré par les montants du DQE (classe + latrines), corps d'état, date de début des sites, paramètres des alertes, 5 positions de plus |
-| `seed/comptes_test.sql` | 6 comptes de test (développement uniquement) |
+| `migrations/20261203100000_role_stagiaire_ug.sql` | Nouveau rôle « stagiaire UG » (à exécuter seul, avant le suivant) |
+| `migrations/20261203100100_stagiaires_ug.sql` | Droits des stagiaires UG : leurs sites, fiche UG seulement |
+| `migrations/20261204100000_administration.sql` | Administration : création des comptes CSTC et code PIN, recalcul après modification des montants DQE |
+| `seed/comptes_test.sql` | 7 comptes de test (développement uniquement) |
 | `seed/donnees_fictives.sql` | Visites et commentaires fictifs sur les 387 sites (test uniquement, rejouable) |
 | `installation.sql` | **Script unique pour une base vierge** (généré : réinitialisation + toutes les migrations) |
 | `tests/` | Tests du schéma, des droits et de l'installation sur un Postgres local |
@@ -46,7 +49,7 @@ pour mémoire : il n'est plus utilisé.
    ```sql
    select (select count(*) from public.chantierci_sites)    as sites,    -- 387
           (select count(*) from public.chantierci_lots)     as lots,     -- 33
-          (select count(*) from public.chantierci_profiles) as comptes;  -- 6 avec le seed
+          (select count(*) from public.chantierci_profiles) as comptes;  -- 7 avec le seed
    ```
 
 ### Mise à jour d'une base déjà installée
@@ -57,7 +60,9 @@ nouvelles migrations, dans l'ordre, chacune dans une nouvelle requête :
 `20261125100000_formulaires.sql`, `20261126100000_tableau_de_bord.sql`,
 `20261127100000_tableau_de_bord_v2.sql`, `20261128100000_suivi_remplissage.sql`,
 `20261129100000_suivi_attendu.sql`, `20261130100000_performances.sql`,
-`20261201100000_entreprises_positions.sql` puis `20261202100000_dqe_alertes.sql`.
+`20261201100000_entreprises_positions.sql`, `20261202100000_dqe_alertes.sql`,
+`20261203100000_role_stagiaire_ug.sql` (seul), `20261203100100_stagiaires_ug.sql` puis
+`20261204100000_administration.sql`.
 Elles sont rejouables. Ensuite, en test, `seed/donnees_fictives.sql`.
 
 `installation.sql` est généré à partir de `migrations/` par
@@ -74,6 +79,7 @@ minimale des mots de passe = **6** (le code PIN des CSTC fait 6 chiffres).
 | `ug@pateb.test` | `Pateb!2026` | UG |
 | `chef.moe2@pateb.test` | `Pateb!2026` | Chef de mission, lot MOE 2 (102 sites) |
 | `controleur.moe2@pateb.test` | `Pateb!2026` | Contrôleur, sites du lot 19 (16 sites) |
+| `stagiaire.ug@pateb.test` | `Pateb!2026` | Stagiaire UG, sites L19-01 à L19-08 |
 | identifiant `cstc-l19-01` | PIN `123456` | CSTC de L19-01 EPP MAYAMA 1 |
 | `attente@pateb.test` | `Pateb!2026` | Compte en attente (aucun accès) |
 

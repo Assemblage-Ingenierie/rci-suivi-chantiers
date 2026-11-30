@@ -11,6 +11,7 @@ export function sourcesSaisissables(role: RoleUtilisateur): SourceFormulaire[] {
     case "admin":
       return ["cstc", "moe", "ug"];
     case "ug":
+    case "ug_stagiaire":
       return ["ug"];
     case "cstc":
       return ["cstc"];
@@ -39,6 +40,7 @@ export function peutModifier(
     case "moe_chef":
       return visite.source === "moe" && visite.lot_moe_id === profil.lot_moe_id;
     case "ug":
+    case "ug_stagiaire":
       return visite.source === "ug" && visite.auteur_id === profil.id;
   }
 }

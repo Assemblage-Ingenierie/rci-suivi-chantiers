@@ -9,7 +9,7 @@
 --     tant que la base ne contient que des données de test.
 --
 -- Tout s'exécute dans une transaction : en cas d'erreur, la base reste
--- inchangée. Contenu : 20261124100000_purge_v1.sql, 20261124100100_referentiel.sql, 20261124100200_fonctions.sql, 20261124100300_politiques_rls.sql, 20261124100400_donnees_referentiel.sql, 20261125100000_formulaires.sql, 20261126100000_tableau_de_bord.sql, 20261127100000_tableau_de_bord_v2.sql, 20261128100000_suivi_remplissage.sql, 20261129100000_suivi_attendu.sql, 20261130100000_performances.sql, 20261201100000_entreprises_positions.sql, 20261202100000_dqe_alertes.sql.
+-- inchangée. Contenu : 20261124100000_purge_v1.sql, 20261124100100_referentiel.sql, 20261124100200_fonctions.sql, 20261124100300_politiques_rls.sql, 20261124100400_donnees_referentiel.sql, 20261125100000_formulaires.sql, 20261126100000_tableau_de_bord.sql, 20261127100000_tableau_de_bord_v2.sql, 20261128100000_suivi_remplissage.sql, 20261129100000_suivi_attendu.sql, 20261130100000_performances.sql, 20261201100000_entreprises_positions.sql, 20261202100000_dqe_alertes.sql, 20261203100000_role_stagiaire_ug.sql, 20261203100100_stagiaires_ug.sql, 20261204100000_administration.sql.
 -- Comptes de test (optionnel, ensuite) : supabase/seed/comptes_test.sql
 -- ############################################################################
 
@@ -106,6 +106,7 @@ create type public.chantierci_role as enum (
   'moe_controleur',  -- contrôleur MOE : ses sites (affectations)
   'moe_chef',        -- chef de mission MOE : tous les sites de son lot MOE
   'ug',              -- unité de gestion : tous les sites
+  'ug_stagiaire',    -- stagiaire UG : ses sites (affectations)
   'admin'
 );
 create type public.chantierci_statut_compte as enum ('en_attente', 'actif', 'suspendu');
@@ -3173,5 +3174,335 @@ from (values
   ('L08-14', 8.765324, -5.684324)    -- EPP 1A DE TORTIYA : point du groupe scolaire « 1B »
 ) as p (code, latitude, longitude)
 where s.code = p.code and s.latitude is null and s.longitude is null;
+
+-- >>>>>>>>>>>>>>>>>>>> 20261203100000_role_stagiaire_ug.sql
+-- ============================================================================
+-- STAGIAIRES UG (1/2) — nouveau rôle « ug_stagiaire »
+--
+-- Stagiaires de l'unité de gestion chargés de la collecte : ils ne voient et
+-- ne remplissent les fiches UG que de leurs sites (affectations). Les droits
+-- sont dans 20261203100100_stagiaires_ug.sql.
+--
+-- Fichier séparé : une nouvelle valeur d'énumération doit être validée avant
+-- d'être utilisée. Exécuter CE fichier seul, PUIS le suivant. Rejouable.
+-- ============================================================================
+
+alter type public.chantierci_role add value if not exists 'ug_stagiaire' after 'ug';
+
+-- >>>>>>>>>>>>>>>>>>>> 20261203100100_stagiaires_ug.sql
+-- ============================================================================
+-- STAGIAIRES UG (2/2) — droits du rôle « ug_stagiaire »
+--
+-- - Sites : uniquement ceux qui lui sont affectés (comme un contrôleur MOE),
+--   sans limite de nombre.
+-- - Formulaires : il remplit la fiche UG de ses sites, ne voit que les fiches
+--   UG de ses sites (pas les rapports MOE ni les signalements CSTC : constat
+--   indépendant) et ne modifie que les siennes.
+-- - Inscription : rôle demandable à la création du compte (validation admin).
+--
+-- À exécuter APRÈS 20261203100000_role_stagiaire_ug.sql. Rejouable.
+-- ============================================================================
+
+-- Sites accessibles : le stagiaire UG voit ses affectations.
+create or replace function chantierci_private.sites_accessibles()
+returns setof uuid
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_role public.chantierci_role := chantierci_private.user_role();
+begin
+  if v_role in ('admin', 'ug') then
+    return query select s.id from public.chantierci_sites s;
+  elsif v_role = 'moe_chef' then
+    return query select s.id from public.chantierci_sites s
+                 where s.lot_moe_id = chantierci_private.user_lot_moe();
+  elsif v_role in ('moe_controleur', 'cstc', 'ug_stagiaire') then
+    return query select a.site_id from public.chantierci_affectations a
+                 where a.profile_id = (select auth.uid());
+  end if;
+end;
+$$;
+
+-- Affectations : CSTC (1 site), contrôleurs MOE et stagiaires UG.
+create or replace function chantierci_private.verifier_affectation()
+returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_role public.chantierci_role;
+begin
+  select role into v_role from public.chantierci_profiles where id = new.profile_id;
+  if v_role is null or v_role::text not in ('cstc', 'moe_controleur', 'ug_stagiaire') then
+    raise exception 'Seuls les CSTC, les contrôleurs MOE et les stagiaires UG sont affectés à des sites (rôle : %)', v_role;
+  end if;
+  if v_role = 'cstc' and exists (
+    select 1 from public.chantierci_affectations
+    where profile_id = new.profile_id and site_id <> new.site_id
+  ) then
+    raise exception 'Un CSTC ne peut être chargé que d''un seul site';
+  end if;
+  return new;
+end;
+$$;
+comment on table public.chantierci_affectations is
+  'Sites dont un CSTC (1 au plus), un contrôleur MOE ou un stagiaire UG est chargé.';
+
+-- Saisie : le stagiaire UG remplit la fiche UG de ses sites.
+create or replace function chantierci_private.peut_saisir(p_site uuid, p_source public.chantierci_source_formulaire)
+returns boolean
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_role public.chantierci_role := chantierci_private.user_role();
+begin
+  if v_role is null then
+    return false;
+  elsif v_role = 'admin' then
+    return true;
+  elsif v_role = 'ug' then
+    return p_source = 'ug';
+  elsif v_role = 'ug_stagiaire' then
+    return p_source = 'ug' and p_site in (select chantierci_private.sites_accessibles());
+  elsif v_role = 'cstc' then
+    return p_source = 'cstc' and p_site in (select chantierci_private.sites_accessibles());
+  elsif v_role in ('moe_controleur', 'moe_chef') then
+    return p_source = 'moe' and p_site in (select chantierci_private.sites_accessibles());
+  end if;
+  return false;
+end;
+$$;
+
+-- Modification : le stagiaire UG modifie ses propres fiches.
+create or replace function chantierci_private.peut_modifier_visite(p_visite uuid)
+returns boolean
+language plpgsql stable security definer set search_path = ''
+as $$
+declare
+  v_role public.chantierci_role := chantierci_private.user_role();
+  v public.chantierci_visites;
+  v_lot_moe smallint;
+  v_delai numeric;
+begin
+  if v_role is null then
+    return false;
+  end if;
+  select * into v from public.chantierci_visites where id = p_visite;
+  if not found then
+    return false;
+  end if;
+  if v_role = 'admin' then
+    return true;
+  elsif v_role = 'cstc' then
+    select coalesce(max(valeur), 3) into v_delai
+    from public.chantierci_parametres where cle = 'delai_correction_cstc_jours';
+    return v.source = 'cstc' and v.auteur_id = (select auth.uid())
+       and now() <= v.created_at + make_interval(days => v_delai::int);
+  elsif v_role = 'moe_controleur' then
+    return v.source = 'moe' and v.auteur_id = (select auth.uid());
+  elsif v_role = 'moe_chef' then
+    select lot_moe_id into v_lot_moe from public.chantierci_sites where id = v.site_id;
+    return v.source = 'moe' and v_lot_moe = chantierci_private.user_lot_moe();
+  elsif v_role in ('ug', 'ug_stagiaire') then
+    return v.source = 'ug' and v.auteur_id = (select auth.uid());
+  end if;
+  return false;
+end;
+$$;
+
+-- Lecture des formulaires : le stagiaire UG ne voit que les fiches UG de ses sites.
+drop policy if exists "chantierci_visites_select" on public.chantierci_visites;
+create policy "chantierci_visites_select" on public.chantierci_visites
+  for select to authenticated
+  using (
+    site_id in (select chantierci_private.sites_accessibles())
+    and (
+      (select chantierci_private.user_role()) in ('admin', 'ug')
+      or ((select chantierci_private.user_role()) = 'cstc' and source = 'cstc')
+      or ((select chantierci_private.user_role()) in ('moe_controleur', 'moe_chef') and source = 'moe')
+      or ((select chantierci_private.user_role()) = 'ug_stagiaire' and source = 'ug')
+    )
+  );
+
+-- Affectations visibles : le chef de mission MOE ne voit que celles des
+-- contrôleurs MOE et des CSTC de son lot, pas celles des stagiaires UG.
+create or replace function chantierci_private.role_du_profil(p_profil uuid)
+returns text
+language sql stable security definer set search_path = ''
+as $$
+  select role::text from public.chantierci_profiles where id = p_profil;
+$$;
+revoke all on function chantierci_private.role_du_profil(uuid) from public;
+grant execute on function chantierci_private.role_du_profil(uuid) to authenticated;
+
+drop policy if exists "chantierci_affectations_select" on public.chantierci_affectations;
+create policy "chantierci_affectations_select" on public.chantierci_affectations
+  for select to authenticated
+  using (
+    profile_id = (select auth.uid())
+    or (
+      (select chantierci_private.user_role()) in ('admin', 'ug')
+      and site_id in (select chantierci_private.sites_accessibles())
+    )
+    or (
+      (select chantierci_private.user_role()) = 'moe_chef'
+      and site_id in (select chantierci_private.sites_accessibles())
+      and chantierci_private.role_du_profil(profile_id) in ('moe_controleur', 'cstc')
+    )
+  );
+
+-- Inscription : « stagiaire UG » peut être demandé (compte en attente de validation).
+drop policy if exists "chantierci_profiles_insert" on public.chantierci_profiles;
+create policy "chantierci_profiles_insert" on public.chantierci_profiles
+  for insert to authenticated
+  with check (
+    (
+      id = (select auth.uid())
+      and statut_compte = 'en_attente'
+      and role in ('moe_controleur', 'moe_chef', 'ug', 'ug_stagiaire')
+      and lot_moe_id is null
+      and identifiant is null
+    )
+    or (select chantierci_private.user_role()) = 'admin'
+  );
+
+-- >>>>>>>>>>>>>>>>>>>> 20261204100000_administration.sql
+-- ============================================================================
+-- ADMINISTRATION (étape 3) — comptes CSTC créés par l'admin
+--
+-- Les CSTC n'ont pas d'email : l'admin crée leur compte (identifiant + code
+-- PIN à 6 chiffres) depuis l'application. Supabase Auth exige un email : le
+-- compte reçoit l'email technique <identifiant>@cstc.pateb.invalid (jamais
+-- utilisé pour écrire, voir src/lib/identifiants.ts).
+--
+-- Deux fonctions réservées à l'admin (vérifié dans la fonction), exécutées
+-- avec les droits du propriétaire pour écrire dans auth.users — comme le
+-- script des comptes de test — sans clé « service_role » côté application :
+--   - chantierci_admin_creer_cstc : compte + profil actif + site affecté ;
+--   - chantierci_admin_pin_cstc   : nouveau code PIN d'un CSTC.
+--
+-- Le reste de l'administration (affectations, sites, lots, entreprises,
+-- poids, paramètres) passe par les tables, déjà ouvertes à l'admin (RLS).
+-- À exécuter APRÈS 20261203100100_stagiaires_ug.sql. Rejouable.
+-- ============================================================================
+
+create or replace function public.chantierci_admin_creer_cstc(
+  p_identifiant text, p_pin text, p_nom text, p_telephone text, p_site uuid
+) returns uuid
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_identifiant text := lower(btrim(p_identifiant));
+  v_email text;
+  v_id uuid := gen_random_uuid();
+begin
+  if coalesce(chantierci_private.user_role()::text, '') <> 'admin' then
+    raise exception 'Réservé à l''administrateur';
+  end if;
+  if v_identifiant !~ '^[a-z0-9][a-z0-9-]{2,39}$' then
+    raise exception 'Identifiant invalide : minuscules, chiffres et tirets, 3 à 40 caractères';
+  end if;
+  if p_pin !~ '^[0-9]{6}$' then
+    raise exception 'Le code PIN doit comporter 6 chiffres';
+  end if;
+  v_email := v_identifiant || '@cstc.pateb.invalid';
+  if exists (select 1 from public.chantierci_profiles where identifiant = v_identifiant)
+     or exists (select 1 from auth.users where email = v_email) then
+    raise exception 'L''identifiant « % » est déjà utilisé', v_identifiant;
+  end if;
+
+  insert into auth.users (
+    instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+    confirmation_token, recovery_token, email_change, email_change_token_new, email_change_token_current
+  ) values (
+    '00000000-0000-0000-0000-000000000000', v_id, 'authenticated', 'authenticated', v_email,
+    extensions.crypt(p_pin, extensions.gen_salt('bf')), now(),
+    '{"provider":"email","providers":["email"]}'::jsonb,
+    jsonb_build_object('nom_complet', coalesce(p_nom, '')),
+    now(), now(), '', '', '', '', ''
+  );
+  insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+  values (
+    gen_random_uuid(), v_id, v_id::text,
+    jsonb_build_object('sub', v_id::text, 'email', v_email, 'email_verified', true, 'phone_verified', false),
+    'email', now(), now(), now()
+  );
+  insert into public.chantierci_profiles (id, nom_complet, email, identifiant, telephone, role, statut_compte)
+  values (v_id, coalesce(btrim(p_nom), ''), '', v_identifiant, coalesce(btrim(p_telephone), ''), 'cstc', 'actif');
+  if p_site is not null then
+    insert into public.chantierci_affectations (profile_id, site_id) values (v_id, p_site);
+  end if;
+  return v_id;
+end;
+$$;
+comment on function public.chantierci_admin_creer_cstc(text, text, text, text, uuid) is
+  'Admin : crée un compte CSTC (identifiant + code PIN), actif, avec son site.';
+revoke all on function public.chantierci_admin_creer_cstc(text, text, text, text, uuid) from public, anon;
+grant execute on function public.chantierci_admin_creer_cstc(text, text, text, text, uuid) to authenticated;
+
+create or replace function public.chantierci_admin_pin_cstc(p_profil uuid, p_pin text)
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if coalesce(chantierci_private.user_role()::text, '') <> 'admin' then
+    raise exception 'Réservé à l''administrateur';
+  end if;
+  if p_pin !~ '^[0-9]{6}$' then
+    raise exception 'Le code PIN doit comporter 6 chiffres';
+  end if;
+  if not exists (select 1 from public.chantierci_profiles where id = p_profil and role = 'cstc') then
+    raise exception 'Ce compte n''est pas un compte CSTC';
+  end if;
+  update auth.users
+  set encrypted_password = extensions.crypt(p_pin, extensions.gen_salt('bf')), updated_at = now()
+  where id = p_profil;
+end;
+$$;
+comment on function public.chantierci_admin_pin_cstc(uuid, text) is 'Admin : nouveau code PIN d''un compte CSTC.';
+revoke all on function public.chantierci_admin_pin_cstc(uuid, text) from public, anon;
+grant execute on function public.chantierci_admin_pin_cstc(uuid, text) to authenticated;
+
+-- ----------------------------------------------------------------------------
+-- Montants des postes modifiés par l'admin : l'avancement enregistré de tous
+-- les formulaires est recalculé.
+-- ----------------------------------------------------------------------------
+create or replace function chantierci_private.postes_recalcul_avancement()
+returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  update public.chantierci_visites v
+  set avancement = chantierci_private.avancement_site(v.postes, s.electricite, s.type_latrines)
+  from public.chantierci_sites s
+  where s.id = v.site_id and v.source in ('moe', 'ug')
+    and v.avancement is distinct from chantierci_private.avancement_site(v.postes, s.electricite, s.type_latrines);
+  return null;
+end;
+$$;
+revoke all on function chantierci_private.postes_recalcul_avancement() from public;
+
+drop trigger if exists chantierci_postes_recalcul_avancement on public.chantierci_postes;
+create trigger chantierci_postes_recalcul_avancement
+  after insert or update or delete on public.chantierci_postes
+  for each statement execute function chantierci_private.postes_recalcul_avancement();
+
+-- Poids des lots recalculés d'après les montants DQE de leurs sites (bouton de l'admin).
+create or replace function public.chantierci_admin_recalculer_poids_lots()
+returns void
+language plpgsql security definer set search_path = ''
+as $$
+begin
+  if coalesce(chantierci_private.user_role()::text, '') <> 'admin' then
+    raise exception 'Réservé à l''administrateur';
+  end if;
+  update public.chantierci_lots l
+  set poids = coalesce((
+    select sum(chantierci_private.montant_site(s.electricite, s.type_latrines))
+    from public.chantierci_sites s where s.lot_id = l.id and s.actif), 0);
+end;
+$$;
+revoke all on function public.chantierci_admin_recalculer_poids_lots() from public, anon;
+grant execute on function public.chantierci_admin_recalculer_poids_lots() to authenticated;
 
 commit;
