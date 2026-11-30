@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { KeyRound, Loader2, Mail } from "lucide-react";
+import { ChampSecret } from "@/components/ChampSecret";
 import { createClient } from "@/lib/supabase/client";
 import {
   emailTechniqueCstc,
@@ -128,9 +129,9 @@ export function FormulaireConnexion() {
               <label htmlFor="pin" className="etiquette">
                 Code PIN ({LONGUEUR_PIN} chiffres)
               </label>
-              <input
+              <ChampSecret
+                key="pin"
                 id="pin"
-                type="password"
                 required
                 inputMode="numeric"
                 pattern="[0-9]*"
@@ -165,9 +166,9 @@ export function FormulaireConnexion() {
               <label htmlFor="motDePasse" className="etiquette">
                 Mot de passe
               </label>
-              <input
+              <ChampSecret
+                key="motDePasse"
                 id="motDePasse"
-                type="password"
                 required
                 autoComplete="current-password"
                 value={motDePasse}

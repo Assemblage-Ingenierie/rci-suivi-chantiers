@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Loader2, MailCheck } from "lucide-react";
+import { ChampSecret } from "@/components/ChampSecret";
 import { createClient } from "@/lib/supabase/client";
 import { LIBELLES_ROLES, type RoleUtilisateur } from "@/lib/constants";
 import { ROLES_DEMANDABLES } from "@/lib/auth-roles";
@@ -126,9 +127,8 @@ export function FormulaireInscription() {
         <label htmlFor="motDePasse" className="etiquette">
           Mot de passe
         </label>
-        <input
+        <ChampSecret
           id="motDePasse"
-          type="password"
           required
           minLength={8}
           autoComplete="new-password"
