@@ -4,6 +4,7 @@ import { estProfilTerrain } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/server";
 import { cheminDocument, DOCUMENTATION, PLANS_MASSE, PROFILS_DOCUMENTATION } from "@/lib/documentation";
 import { ListePlansMasse, type SitePlan } from "@/components/documentation/ListePlansMasse";
+import { LienPdf } from "@/components/documentation/LienPdf";
 import { MARQUE } from "@/theme/marque";
 
 export const metadata = { title: `Documentation — ${MARQUE.titreNavigateur}` };
@@ -17,7 +18,15 @@ export default async function PageDocumentation() {
   const terrain = estProfilTerrain(profil.role);
   const supabase = createClient();
   // Sites visibles (règles de la base : affectations, lot MOE ou tous).
-  const { data: sites } = await supabase.from("chantierci_sites").select("code, nom, localite, lot_id").eq("actif", true).order("code").range(0, 999);
+  const [{ data: sites }, { data: lots }] = await Promise.all([
+    supabase
+      .from("chantierci_sites")
+      .select("code, nom, localite, departement, region, lot_id, lot_moe_id")
+      .eq("actif", true)
+      .order("code")
+      .range(0, 999),
+    supabase.from("chantierci_lots").select("id, nom, entreprise:chantierci_entreprises(nom)").order("id"),
+  ]);
   const avecPlan: SitePlan[] = (sites ?? [])
     .filter((s) => s.code in PLANS_MASSE)
     .map((s) => ({ ...s, titre: PLANS_MASSE[s.code] }));
@@ -28,7 +37,7 @@ export default async function PageDocumentation() {
       <div>
         <h1 className="text-2xl font-bold">Documentation</h1>
         <p className="text-sm text-texte-2">
-          CCTP et plans types du projet, plans de masse des sites. Les documents s&apos;ouvrent en PDF dans un nouvel onglet.
+          CCTP et plans types du projet, plans de masse des sites. Cliquez sur un document pour l&apos;afficher ; vous pourrez ensuite le télécharger.
         </p>
       </div>
 
@@ -39,10 +48,9 @@ export default async function PageDocumentation() {
           <ul className={`grid gap-3 ${terrain ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"}`}>
             {c.documents.map((d) => (
               <li key={d.fichier}>
-                <a
+                <LienPdf
                   href={cheminDocument(d.fichier, "pdf")}
-                  target="_blank"
-                  rel="noreferrer"
+                  titre={`${d.numero ? `${d.numero} · ` : ""}${d.titre}`}
                   className="carte group flex h-full flex-col overflow-hidden transition hover:ring-2 hover:ring-accent/30"
                 >
                   <span className="relative block aspect-[3/2] overflow-hidden border-b border-bordure bg-white">
@@ -61,7 +69,7 @@ export default async function PageDocumentation() {
                     <span className="text-sm text-texte-2">{d.description}</span>
                     <span className="mt-auto pt-1 text-xs text-texte-3">{d.version}</span>
                   </span>
-                </a>
+                </LienPdf>
               </li>
             ))}
           </ul>
@@ -75,7 +83,10 @@ export default async function PageDocumentation() {
           {sansPlan > 0 && ` (${sansPlan} site${sansPlan > 1 ? "s" : ""} sans plan de masse dans le dossier)`}. Un même plan peut
           couvrir deux ou trois écoles voisines.
         </p>
-        <ListePlansMasse sites={avecPlan} />
+        <ListePlansMasse
+          sites={avecPlan}
+          lots={(lots ?? []).map((l) => ({ id: l.id, nom: l.nom, entreprise: l.entreprise?.nom ?? "" }))}
+        />
       </section>
     </div>
   );
