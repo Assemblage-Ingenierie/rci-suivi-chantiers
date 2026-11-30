@@ -73,7 +73,7 @@ function Indicateur({ titre, valeur, ton, children, href }: {
   const corps = (
     <>
       <p className="text-sm text-texte-2">{titre}</p>
-      <p className={`text-3xl font-bold leading-tight tabular-nums ${ton ?? ""}`}>{valeur}</p>
+      <p className={`pt-1 text-3xl font-bold leading-snug tabular-nums ${ton ?? ""}`}>{valeur}</p>
       <div className="mt-1 text-xs text-texte-2">{children}</div>
     </>
   );
@@ -226,23 +226,7 @@ export function TableauDeBord({
         </Bloc>
       </div>
 
-      {/* 3. Remplissage des formulaires */}
-      {remplissage && remplissagePerimetre && (
-        <Bloc
-          titre="Remplissage des formulaires"
-          source={false}
-          aide="Part des formulaires attendus effectivement reçus, par acteur. Un formulaire n'est attendu que si l'acteur a déclaré le chantier « en cours » dans son dernier formulaire (voir l'encadré)."
-        >
-          <Remplissage
-            syntheses={remplissagePerimetre.syntheses}
-            dateRef={remplissage.dateRef}
-            nbSuivis={remplissagePerimetre.nbSuivis}
-            lotMoe={lotMoe}
-          />
-        </Bloc>
-      )}
-
-      {/* 4. Lots */}
+      {/* 3. Lots */}
       <Bloc
         titre="Avancement par lot de travaux"
         aide={
@@ -296,7 +280,7 @@ export function TableauDeBord({
         </div>
       </Bloc>
 
-      {/* 5. Corps d'état et carte */}
+      {/* 4. Corps d'état et carte */}
       <div className="grid gap-4 xl:grid-cols-2">
         <Bloc
           titre="Avancement par corps d'état"
@@ -306,9 +290,25 @@ export function TableauDeBord({
           <LegendeCorpsEtat segments={corpsEtat} />
         </Bloc>
         <Bloc titre="Carte des sites">
-          <CarteSites sites={filtres} />
+          <CarteSites sites={filtres} lotsMoe={lotsMoe} lotMoe={lotMoe} onLotMoe={setLotMoe} />
         </Bloc>
       </div>
+
+      {/* 5. Remplissage des formulaires (en bas de page) */}
+      {remplissage && remplissagePerimetre && (
+        <Bloc
+          titre="Remplissage des formulaires"
+          source={false}
+          aide="Part des formulaires attendus effectivement reçus, par acteur. Un formulaire n'est attendu que si l'acteur a déclaré le chantier « en cours » dans son dernier formulaire (voir l'encadré)."
+        >
+          <Remplissage
+            syntheses={remplissagePerimetre.syntheses}
+            dateRef={remplissage.dateRef}
+            nbSuivis={remplissagePerimetre.nbSuivis}
+            lotMoe={lotMoe}
+          />
+        </Bloc>
+      )}
     </div>
   );
 }

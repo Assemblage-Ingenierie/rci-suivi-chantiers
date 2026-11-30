@@ -132,7 +132,7 @@ export function RapportExport({
           entetes={[
             p.perimetre === "region" ? "Région" : p.perimetre === "lot" || p.perimetre === "site" ? "Lot" : "Lot MOE",
             "Sites",
-            ...(avec("moe") ? ["Avct début", "Avct fin", "Progression", "Ouvriers / visite"] : []),
+            ...(avec("moe") ? [`Avancement au ${dateCourteAn(p.du)} (début de période)`, `Avancement au ${dateCourteAn(p.au)} (fin de période)`, "Progression sur la période", "Ouvriers / visite"] : []),
             ...SOURCES_EXPORT.filter((s) => avec(s.cle)).map((s) => s.libelle),
           ]}
           lignes={listeGroupes.map((g) => {
@@ -315,7 +315,7 @@ export function RapportExport({
               entetes={[
                 "Site",
                 "Lot · entreprise",
-                ...(avec("moe") ? ["Avct début", "Avct fin", "Statut MOE", "Ouvriers"] : []),
+                ...(avec("moe") ? [`Avancement au ${dateCourteAn(p.du)} (début)`, `Avancement au ${dateCourteAn(p.au)} (fin)`, "Statut MOE", "Ouvriers"] : []),
                 ...SOURCES_EXPORT.filter((s) => avec(s.cle)).map((s) => s.libelle),
               ]}
               lignes={g.sites.map((s) => {

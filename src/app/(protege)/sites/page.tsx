@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { exigerRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { chargerReferentielCalcul } from "@/lib/formulaires/chargement";
@@ -9,7 +10,7 @@ export const metadata = { title: `Sites — ${MARQUE.titreNavigateur}` };
 
 /**
  * Référentiel des 387 sites (issu du DAO). Consultable par l'UG et l'admin ;
- * modifiable uniquement par l'admin (édition : étape 3 de la refonte).
+ * modifiable uniquement par l'admin (Administration → Sites).
  */
 /** [montant, réalisé] (FCFA, arrondis) par corps d'état, dans l'ordre des corps d'état. */
 const compacter = (segments: SegmentCorpsEtat[]) => segments.map((g) => [g.code, Math.round(g.montant), Math.round(g.realise)] as [string, number, number]);
@@ -50,9 +51,17 @@ export default async function PageSites() {
         Liste consolidée à partir du DAO (tableau d&apos;allotissement).{" "}
         Cliquez sur un site pour voir ses formulaires
         {profil.role === "admin" ? " et en saisir (CSTC, MOE ou UG)." : " et saisir une fiche UG."}{" "}
-        {profil.role === "admin"
-          ? "L'édition de la liste arrive à l'étape 3."
-          : "Seul l'administrateur peut modifier cette liste."}
+        {profil.role === "admin" ? (
+          <>
+            Pour modifier un site (position GPS, date de début…), passez par{" "}
+            <Link href="/administration?onglet=sites" className="font-semibold text-accent underline">
+              Administration → Sites
+            </Link>
+            .
+          </>
+        ) : (
+          "Seul l'administrateur peut modifier cette liste."
+        )}
       </p>
       <TableauSites
         sites={lignes}

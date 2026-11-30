@@ -135,13 +135,13 @@ export default async function PageAdministration({ searchParams }: { searchParam
       </div>
 
       {/* Onglets */}
-      <nav className="mb-4 flex gap-1 overflow-x-auto border-b border-bordure" aria-label="Sections de l'administration">
+      <nav className="mb-4 flex gap-1 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_rgb(var(--c-bordure))]" aria-label="Sections de l'administration">
         {ONGLETS.map(({ cle, libelle, icone: Icone }) => (
           <Link
             key={cle}
             href={`/administration?onglet=${cle}`}
             aria-current={onglet === cle ? "page" : undefined}
-            className={`-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold ${
+            className={`inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-semibold ${
               onglet === cle ? "border-menu-actif text-pateb-bleu" : "border-transparent text-texte-2 hover:border-bordure-forte hover:text-texte"
             }`}
           >
