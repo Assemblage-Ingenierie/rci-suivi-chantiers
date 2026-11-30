@@ -22,3 +22,6 @@ next-env.d.ts
 
 # fichiers temporaires Word
 ~$*
+
+# fichiers à déposer dans Storage (import ponctuel, jamais commités)
+/public/_import-documents/

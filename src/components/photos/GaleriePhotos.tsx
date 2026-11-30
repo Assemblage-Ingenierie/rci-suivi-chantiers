@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ChevronLeft, ChevronRight, ImageOff, MapPin, Search, X } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, ImageOff, Map as IconePlan, MapPin, Search, X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { BUCKET_PHOTOS } from "@/lib/formulaires/photos";
 import type { SourceFormulaire } from "@/lib/formulaires/types";
@@ -19,6 +19,8 @@ export type SiteGalerie = {
   lot_moe_id: number;
   a_verifier: string;
   entreprise: string;
+  /** Titre du plan de masse du site (null si le dossier n'en contient pas). */
+  plan_masse: string | null;
 };
 export type PhotoGalerie = {
   id: string;
@@ -320,11 +322,13 @@ function LigneSite({
           {photos.length} photo{photos.length > 1 ? "s" : ""}
         </span>
       </div>
-      {photos.length === 0 ? (
+      {photos.length === 0 && !site.plan_masse ? (
         <p className="text-sm text-texte-3">Aucune photo sur la période.</p>
       ) : (
         <div className="relative">
           <div ref={bande} className="flex snap-x gap-2 overflow-x-auto pb-1">
+            {site.plan_masse && <TuilePlanMasse code={site.code} titre={site.plan_masse} />}
+            {photos.length === 0 && <p className="self-center px-2 text-sm text-texte-3">Aucune photo sur la période.</p>}
             {photos.map((p, i) => {
               const url = urls.get(p.chemin);
               return (
@@ -354,7 +358,7 @@ function LigneSite({
           </div>
           {photos.length > 3 && (
             <>
-              <button type="button" onClick={() => defiler(-1)} aria-label="Photos précédentes" className="absolute left-0 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-1 shadow ring-1 ring-bordure">
+              <button type="button" onClick={() => defiler(-1)} aria-label="Photos précédentes" className={`absolute ${site.plan_masse ? "left-[11.5rem]" : "left-0"} top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-1 shadow ring-1 ring-bordure`}>
                 <ChevronLeft className="h-5 w-5" />
               </button>
               <button type="button" onClick={() => defiler(1)} aria-label="Photos suivantes" className="absolute right-0 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-1 shadow ring-1 ring-bordure">
@@ -365,6 +369,25 @@ function LigneSite({
         </div>
       )}
     </section>
+  );
+}
+
+/** Première vignette de chaque site : son plan de masse, fixée à gauche pendant le défilement (ouvre le PDF). */
+function TuilePlanMasse({ code, titre }: { code: string; titre: string }) {
+  return (
+    <a
+      href={`/documents/plans-masse/${code}.pdf`}
+      target="_blank"
+      rel="noreferrer"
+      className="group sticky left-0 z-10 h-32 w-44 shrink-0 snap-start overflow-hidden rounded-champ bg-white shadow-[6px_0_8px_-4px_rgb(0_0_0/0.25)] ring-1 ring-bordure"
+      title={`Plan de masse : ${titre} (PDF)`}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`/documents/plans-masse/${code}.jpg`} alt={`Plan de masse ${titre}`} loading="lazy" className="h-full w-full object-contain p-0.5 transition group-hover:scale-105" />
+      <span className="absolute left-1 top-1 inline-flex items-center gap-1 rounded bg-pateb-bleu px-1.5 py-0.5 text-[11px] font-bold text-white">
+        <IconePlan className="h-3 w-3" /> Plan de masse
+      </span>
+    </a>
   );
 }
 
