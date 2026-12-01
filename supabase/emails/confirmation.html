@@ -1,0 +1,27 @@
+<!--
+  Modèle « Confirm signup » (Supabase → Authentication → Emails → Templates).
+  Objet conseillé : PATEB — Confirmez votre adresse e-mail
+-->
+<div style="font-family: Arial, Helvetica, sans-serif; max-width: 520px; margin: 0 auto; color: #1f2933;">
+  <h2 style="color: #1b2f4b; margin-bottom: 4px;">PATEB — Suivi des chantiers</h2>
+  <p style="color: #5b6775; margin-top: 0;">Construction des salles de classe du pré-primaire — Côte d'Ivoire</p>
+
+  <p>Bonjour,</p>
+  <p>
+    Vous avez demandé un accès à l'application de suivi des chantiers du PATEB.
+    Pour confirmer votre adresse e-mail, cliquez sur le bouton ci-dessous :
+  </p>
+  <p style="text-align: center; margin: 28px 0;">
+    <a href="{{ .ConfirmationURL }}"
+       style="background: #1b2f4b; color: #ffffff; padding: 12px 22px; border-radius: 6px; text-decoration: none; font-weight: bold;">
+      Confirmer mon adresse
+    </a>
+  </p>
+  <p>
+    Vous pourrez ensuite vous connecter avec votre e-mail et votre mot de passe.
+    Votre accès sera activé dès qu'un administrateur l'aura validé.
+  </p>
+  <p style="color: #5b6775; font-size: 13px;">
+    Ce lien n'est valable que pendant une durée limitée. Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.
+  </p>
+</div>

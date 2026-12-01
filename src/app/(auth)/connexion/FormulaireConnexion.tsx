@@ -26,18 +26,20 @@ function messageErreurFr(message: string, mode: Mode): string {
 
 const CLE_MODE = "pateb.connexion.mode";
 
-export function FormulaireConnexion() {
-  const [mode, setMode] = useState<Mode>("cstc");
+export function FormulaireConnexion({ modeInitial }: { modeInitial?: Mode } = {}) {
+  const [mode, setMode] = useState<Mode>(modeInitial ?? "cstc");
 
-  // Retient le dernier onglet utilisé sur cet appareil (téléphone CSTC ou poste MOE / UG).
+  // Retient le dernier onglet utilisé sur cet appareil (téléphone CSTC ou poste MOE / UG),
+  // sauf retour d'un lien de confirmation (onglet e-mail imposé).
   useEffect(() => {
+    if (modeInitial) return;
     try {
       const memorise = localStorage.getItem(CLE_MODE);
       if (memorise === "email" || memorise === "cstc") setMode(memorise);
     } catch {
       // stockage indisponible (navigation privée) : onglet CSTC par défaut
     }
-  }, []);
+  }, [modeInitial]);
   const [email, setEmail] = useState("");
   const [motDePasse, setMotDePasse] = useState("");
   const [identifiant, setIdentifiant] = useState("");
