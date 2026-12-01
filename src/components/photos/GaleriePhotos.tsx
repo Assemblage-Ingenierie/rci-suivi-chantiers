@@ -7,6 +7,7 @@ import { AlertTriangle, ChevronLeft, ChevronRight, ImageOff, Map as IconePlan, M
 import { createClient } from "@/lib/supabase/client";
 import { BUCKET_PHOTOS } from "@/lib/formulaires/photos";
 import type { SourceFormulaire } from "@/lib/formulaires/types";
+import { LienPdf } from "@/components/documentation/LienPdf";
 
 export type SiteGalerie = {
   id: string;
@@ -372,13 +373,12 @@ function LigneSite({
   );
 }
 
-/** Première vignette de chaque site : son plan de masse, fixée à gauche pendant le défilement (ouvre le PDF). */
+/** Première vignette de chaque site : son plan de masse, fixée à gauche pendant le défilement (aperçu du PDF). */
 function TuilePlanMasse({ code, titre }: { code: string; titre: string }) {
   return (
-    <a
+    <LienPdf
       href={`/documents/plans-masse/${code}.pdf`}
-      target="_blank"
-      rel="noreferrer"
+      titre={`Plan de masse · ${code} · ${titre}`}
       className="group sticky left-0 z-10 h-32 w-44 shrink-0 snap-start overflow-hidden rounded-champ bg-white shadow-[6px_0_8px_-4px_rgb(0_0_0/0.25)] ring-1 ring-bordure"
       title={`Plan de masse : ${titre} (PDF)`}
     >
@@ -387,7 +387,7 @@ function TuilePlanMasse({ code, titre }: { code: string; titre: string }) {
       <span className="absolute left-1 top-1 inline-flex items-center gap-1 rounded bg-pateb-bleu px-1.5 py-0.5 text-[11px] font-bold text-white">
         <IconePlan className="h-3 w-3" /> Plan de masse
       </span>
-    </a>
+    </LienPdf>
   );
 }
 

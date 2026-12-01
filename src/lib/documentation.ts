@@ -208,3 +208,18 @@ export function cheminAutorise(chemin: string): boolean {
   if (m[1] === "plans-masse") return m[2] in PLANS_MASSE;
   return DOCUMENTATION.some((c) => c.documents.some((d) => d.fichier === m[2]));
 }
+
+/** Nom du fichier enregistré quand l'utilisateur choisit « Télécharger ». */
+export function nomTelechargement(chemin: string): string {
+  const m = /^(documentation|plans-masse)\/([A-Za-z0-9-]+)\.(pdf|jpg)$/.exec(chemin);
+  if (!m) return chemin.split("/").pop() ?? "document";
+  const titre =
+    m[1] === "plans-masse"
+      ? `Plan de masse ${m[2]} - ${PLANS_MASSE[m[2]] ?? ""}`
+      : (() => {
+          const d = DOCUMENTATION.flatMap((c) => c.documents).find((x) => x.fichier === m[2]);
+          return d ? `${d.numero ? `${d.numero} ` : ""}${d.titre}` : m[2];
+        })();
+  // Caractères interdits dans un nom de fichier (Windows) retirés.
+  return `PATEB - ${titre}`.replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ").trim() + `.${m[3]}`;
+}

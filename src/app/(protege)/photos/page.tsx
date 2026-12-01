@@ -76,7 +76,7 @@ export default async function PagePhotos({ searchParams }: { searchParams: { du?
       <h1 className="text-2xl font-bold">Photos</h1>
       <p className="mb-6 text-sm text-texte-2">
         Photos des formulaires MOE, CSTC et UG, une ligne par site : d&apos;abord le plan de masse du site, puis les photos de la
-        plus ancienne à la plus récente. Cliquez sur une photo pour l&apos;agrandir, sur le plan pour l&apos;ouvrir en PDF.
+        plus ancienne à la plus récente. Cliquez sur une photo pour l&apos;agrandir, sur le plan pour l&apos;afficher.
       </p>
       <GaleriePhotos
         sites={sitesGalerie}

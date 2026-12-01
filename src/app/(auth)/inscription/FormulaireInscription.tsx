@@ -36,6 +36,9 @@ export function FormulaireInscription() {
       email: email.trim(),
       password: motDePasse,
       options: {
+        // Après un clic sur le lien de confirmation, retour sur la page de connexion
+        // (adresse à autoriser dans Supabase : Authentication → URL Configuration).
+        emailRedirectTo: `${window.location.origin}/connexion?confirme=1`,
         // Stockées dans user_metadata : reprises à la première connexion pour
         // créer le profil (statut en_attente, validé ensuite par un admin).
         data: {
