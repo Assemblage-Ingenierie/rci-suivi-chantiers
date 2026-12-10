@@ -5,8 +5,9 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import type { SegmentCorpsEtat } from "@/lib/formulaires/avancement";
-import { BarreCorpsEtat, LegendeCorpsEtat } from "@/components/BarreCorpsEtat";
+import type { SegmentCorpsEtat, StadesCorpsEtat as Stades } from "@/lib/formulaires/avancement";
+import { StadesCorpsEtat, type LigneStade } from "./StadesCorpsEtat";
+import { AvancementLots } from "./AvancementLots";
 import {
   avancementGlobal,
   pct,
@@ -91,6 +92,8 @@ export function TableauDeBord({
   lots,
   lotsMoe,
   corpsParLot,
+  stadesParLot,
+  corpsEtat: referentielCorps,
   evolutionInitiale,
   remplissage,
 }: {
@@ -99,11 +102,14 @@ export function TableauDeBord({
   lotsMoe: LotMoeRef[];
   /** Avancement par corps d'état de chaque lot (calculé côté serveur). */
   corpsParLot: Record<number, SegmentCorpsEtat[]>;
+  /** Sites terminés / en cours / pas commencés par corps d'état, pour chaque lot. */
+  stadesParLot: Record<number, Stades>;
+  /** Corps d'état dans l'ordre du chantier. */
+  corpsEtat: { code: string; libelle: string }[];
   evolutionInitiale: PointEvolution[];
   remplissage: RemplissageTableau | null;
 }) {
   const [lotMoe, setLotMoe] = useState<number | null>(null);
-  const [tri, setTri] = useState<"numero" | "avancement">("numero");
   const [evolutions, setEvolutions] = useState<Record<string, PointEvolution[]>>({ tous: evolutionInitiale });
 
   const cle = lotMoe ? String(lotMoe) : "tous";
@@ -118,21 +124,37 @@ export function TableauDeBord({
   const filtres = useMemo(() => (lotMoe ? sites.filter((s) => s.lot_moe_id === lotMoe) : sites), [sites, lotMoe]);
   const synthese = useMemo(() => syntheseLots(filtres, lots), [filtres, lots]);
   const global = useMemo(() => avancementGlobal(synthese), [synthese]);
-  // Corps d'état du périmètre = somme des lots qu'il contient (montants et réalisé s'additionnent).
-  const corpsEtat = useMemo(() => {
-    const lotsPerimetre = new Set(filtres.map((s) => s.lot_id));
-    const somme = new Map<string, SegmentCorpsEtat>();
-    for (const [lot, segments] of Object.entries(corpsParLot)) {
-      if (!lotsPerimetre.has(Number(lot))) continue;
-      for (const seg of segments) {
-        const e = somme.get(seg.code) ?? { ...seg, montant: 0, realise: 0 };
-        e.montant += seg.montant;
-        e.realise += seg.realise;
-        somme.set(seg.code, e);
-      }
-    }
-    return [...somme.values()];
-  }, [filtres, corpsParLot]);
+  // Volet « corps d'état + lots » : son propre filtre (lot MOE, lot de travaux), qui suit le
+  // périmètre de la page quand celui-ci change.
+  const [moeVolet, setMoeVolet] = useState<number | null>(null);
+  const [lotChoisi, setLotChoisi] = useState<number | null>(null);
+  useEffect(() => {
+    setMoeVolet(lotMoe);
+    setLotChoisi(null);
+  }, [lotMoe]);
+  const sitesVolet = useMemo(() => (moeVolet ? sites.filter((s) => s.lot_moe_id === moeVolet) : sites), [sites, moeVolet]);
+  const lotsVolet = useMemo(() => syntheseLots(sitesVolet, lots), [sitesVolet, lots]);
+  const globalVolet = useMemo(() => avancementGlobal(lotsVolet), [lotsVolet]);
+  // Corps d'état du lot choisi ou de tous les lots du volet : montants, réalisé et stades s'additionnent.
+  const lignesStades = useMemo<LigneStade[]>(() => {
+    const ids = lotChoisi ? [lotChoisi] : lotsVolet.map((l) => l.id);
+    return referentielCorps
+      .map((c) => {
+        let montant = 0, realise = 0;
+        const st: [number, number, number] = [0, 0, 0];
+        for (const id of ids) {
+          const seg = corpsParLot[id]?.find((x) => x.code === c.code);
+          if (seg) { montant += seg.montant; realise += seg.realise; }
+          const t = stadesParLot[id]?.[c.code];
+          if (t) t.forEach((v, i) => (st[i] += v));
+        }
+        return { code: c.code, libelle: c.libelle, avancement: montant ? (100 * realise) / montant : 0,
+          termines: st[0], enCours: st[1], pasCommences: st[2], montant };
+      })
+      .filter((l) => l.montant > 0);
+  }, [lotChoisi, lotsVolet, referentielCorps, corpsParLot, stadesParLot]);
+  const lotVolet = lotsVolet.find((l) => l.id === lotChoisi);
+
   const remplissagePerimetre = remplissage?.parPerimetre[cle] ?? null;
   // Sites à suivre : au moins une difficulté sérieuse (calculé côté serveur, voir aSuivre()).
   const aSuivre = useMemo(() => filtres.filter((s) => s.a_suivre).length, [filtres]);
@@ -144,7 +166,6 @@ export function TableauDeBord({
   const termines = filtres.filter((s) => s.moe_statut && TERMINES.includes(s.moe_statut)).length;
   const receptionnes = compte("receptionne");
   const r = evolution ? rythme(evolution) : null;
-  const lotsTries = tri === "numero" ? synthese : [...synthese].sort((a, b) => a.moe - b.moe);
   const suffixeFiltre = lotMoe ? `&lot_moe=${lotMoe}` : "";
 
   return (
@@ -226,73 +247,59 @@ export function TableauDeBord({
         </Bloc>
       </div>
 
-      {/* 3. Lots */}
-      <Bloc
-        titre="Avancement par lot de travaux"
-        aide={
-          <>
-            Chaque barre est découpée par corps d&apos;état : largeur = part du montant DQE, partie remplie = avancement
-            (détail au survol). Moyenne des sites pondérée par leur montant. Le trait vertical marque l&apos;avancement
-            global ({pct(global)}) ; en orange, les lots à plus de {RETARD_LOT_POINTS} points en dessous.
-          </>
-        }
-        droite={
-          <div className="flex rounded-full bg-surface-2 p-0.5 text-xs ring-1 ring-bordure" role="radiogroup" aria-label="Ordre des lots">
-            {(["numero", "avancement"] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                role="radio"
-                aria-checked={tri === t}
-                onClick={() => setTri(t)}
-                className={`rounded-full px-3 py-1 ${tri === t ? "bg-accent text-sur-accent" : "text-texte-2"}`}
-              >
-                {t === "numero" ? "Par numéro" : "Les moins avancés d'abord"}
-              </button>
-            ))}
-          </div>
-        }
-      >
-        <div className="gap-x-10 xl:columns-2">
-          {lotsTries.map((l) => {
-            const enRetard = global !== null && l.moe < global - RETARD_LOT_POINTS;
-            return (
-              <div key={l.id} className="break-inside-avoid">
-                <div
-                  className="flex items-center gap-2 py-[3px] text-sm"
-                  title={`Lot ${l.id} – ${l.nom} : ${l.sites} sites, ${pct(l.moe, 1)}, ${l.arretes} arrêté(s), ${l.termines} terminé(s)`}
+      {/* 3. Corps d'état et avancement de chaque lot (filtre commun) */}
+      <section>
+        <div className="grid gap-4 xl:grid-cols-2">
+          <Bloc
+            titre="Avancement par corps d'état"
+            aide={`${lotVolet ? `Lot ${lotVolet.id} – ${lotVolet.nom}` : moeVolet ? `Lot MOE ${moeVolet}` : "Tous les lots"} : nombre de sites où chaque corps d'état est terminé, en cours ou pas commencé (un site sans rapport MOE compte « pas commencé »). À droite, l'avancement du corps d'état, pondéré par les montants du DQE.`}
+          >
+            <div className="mb-3 flex flex-wrap items-end gap-3">
+              <label>
+                <span className="etiquette">Lot MOE</span>
+                <select
+                  value={moeVolet ?? ""}
+                  onChange={(e) => {
+                    setMoeVolet(e.target.value ? Number(e.target.value) : null);
+                    setLotChoisi(null);
+                  }}
+                  className="champ py-1.5"
                 >
-                  <span className={`w-44 shrink-0 truncate ${enRetard ? "font-semibold text-alerte" : ""}`}>
-                    <span className="inline-block w-6 text-right tabular-nums text-texte-3">{l.id}</span> {l.nom}
-                  </span>
-                  <BarreCorpsEtat segments={corpsParLot[l.id] ?? []} repere={global} ton={enRetard ? "alerte" : "normal"} className="flex-1" />
-                  <span className="w-16 shrink-0 text-xs">
-                    {l.arretes ? (
-                      <span className="font-semibold text-danger">{l.arretes} arrêté{l.arretes > 1 ? "s" : ""}</span>
-                    ) : (
-                      ""
-                    )}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
+                  <option value="">Tous</option>
+                  {lotsMoe.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      Lot MOE {m.id}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="min-w-0 max-w-full">
+                <span className="etiquette">Lot de travaux</span>
+                <select value={lotChoisi ?? ""} onChange={(e) => setLotChoisi(e.target.value ? Number(e.target.value) : null)} className="champ py-1.5">
+                  <option value="">Tous{moeVolet ? ` (lot MOE ${moeVolet})` : ""}</option>
+                  {lotsVolet.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.id} · {l.nom}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <StadesCorpsEtat lignes={lignesStades} />
+          </Bloc>
+          <Bloc
+            titre="Avancement global de chaque lot"
+            aide="Avancement de chaque lot de travaux, pondéré par le montant de ses sites. Survolez une colonne pour le détail ; cliquez dessus pour afficher ce lot dans le volet « corps d'état »."
+          >
+            <AvancementLots lots={lotsVolet} global={globalVolet} retard={RETARD_LOT_POINTS} lotChoisi={lotChoisi} choisir={setLotChoisi} />
+          </Bloc>
         </div>
-      </Bloc>
+      </section>
 
-      {/* 4. Corps d'état et carte */}
-      <div className="grid gap-4 xl:grid-cols-2">
-        <Bloc
-          titre="Avancement par corps d'état"
-          aide="Salle de classe et latrines réunies, pondérées par les montants du DQE : largeur = part du montant, partie remplie = avancement (un site sans rapport MOE compte 0 %)."
-        >
-          <BarreCorpsEtat segments={corpsEtat} hauteur="h-6" className="mb-3" />
-          <LegendeCorpsEtat segments={corpsEtat} />
-        </Bloc>
-        <Bloc titre="Carte des sites">
-          <CarteSites sites={filtres} lotsMoe={lotsMoe} lotMoe={lotMoe} onLotMoe={setLotMoe} />
-        </Bloc>
-      </div>
+      {/* 4. Carte */}
+      <Bloc titre="Carte des sites">
+        <CarteSites sites={filtres} lotsMoe={lotsMoe} lotMoe={lotMoe} onLotMoe={setLotMoe} />
+      </Bloc>
 
       {/* 5. Remplissage des formulaires (en bas de page) */}
       {remplissage && remplissagePerimetre && (

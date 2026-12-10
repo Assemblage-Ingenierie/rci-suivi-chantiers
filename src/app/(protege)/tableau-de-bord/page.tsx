@@ -6,7 +6,7 @@ import { alertesSite, nbCritiques, parametresAlertes } from "@/lib/alertes/regle
 import { TableauDeBord } from "@/components/tableau-de-bord/TableauDeBord";
 import type { PointEvolution } from "@/components/tableau-de-bord/CourbeEvolution";
 import { NB_SEMAINES, suivi, synthese, type LigneRemplissage } from "@/lib/suivi/remplissage";
-import { corpsEtatSites, type SegmentCorpsEtat } from "@/lib/formulaires/avancement";
+import { corpsEtatSites, stadesCorpsEtat, type SegmentCorpsEtat, type StadesCorpsEtat } from "@/lib/formulaires/avancement";
 import type { RemplissageTableau } from "@/components/tableau-de-bord/TableauDeBord";
 import { EnPreparation } from "@/components/EnPreparation";
 import { MARQUE } from "@/theme/marque";
@@ -68,6 +68,8 @@ export default async function PageTableauDeBord() {
   const corpsParLot: Record<number, SegmentCorpsEtat[]> = Object.fromEntries(
     [...parLot].map(([lot, ss]) => [lot, corpsEtatSites(ss, postes, corps)])
   );
+  // Sites terminés / en cours / pas commencés par corps d'état, pour chaque lot (additionnables).
+  const stadesParLot: Record<number, StadesCorpsEtat> = Object.fromEntries([...parLot].map(([lot, ss]) => [lot, stadesCorpsEtat(ss, postes)]));
   const lignes = (remplissage ?? []) as LigneRemplissage[];
   const ligneParSite = new Map(lignes.map((l) => [l.site_id, l]));
   const perimetre = (lotMoe: number | null) => {
@@ -101,6 +103,8 @@ export default async function PageTableauDeBord() {
           lots={(lots ?? []).map((l) => ({ ...l, poids: Number(l.poids) }))}
           lotsMoe={lotsMoe ?? []}
           corpsParLot={corpsParLot}
+          stadesParLot={stadesParLot}
+          corpsEtat={corps.map((c) => ({ code: c.code, libelle: c.libelle }))}
           evolutionInitiale={(evolution ?? []) as PointEvolution[]}
           remplissage={remplissageTableau}
         />
