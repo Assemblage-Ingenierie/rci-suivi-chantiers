@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { KeyRound, Loader2, Mail } from "lucide-react";
 import { ChampSecret } from "@/components/ChampSecret";
 import { createClient } from "@/lib/supabase/client";
@@ -145,7 +146,9 @@ export function FormulaireConnexion({ modeInitial }: { modeInitial?: Mode } = {}
               />
             </div>
             <p className="text-sm text-texte-2">
-              Votre identifiant et votre code PIN vous sont remis par l&apos;équipe du projet.
+              Votre identifiant et votre code PIN vous sont remis par l&apos;équipe du projet.{" "}
+              <strong className="font-semibold text-texte">Code PIN oublié ?</strong> Demandez-en un nouveau à
+              l&apos;administrateur du projet.
             </p>
           </>
         ) : (
@@ -177,6 +180,11 @@ export function FormulaireConnexion({ modeInitial }: { modeInitial?: Mode } = {}
                 onChange={(e) => setMotDePasse(e.target.value)}
                 className="champ"
               />
+              <p className="mt-1.5 text-right text-sm">
+                <Link href="/mot-de-passe-oublie" className="font-semibold text-accent hover:underline">
+                  Mot de passe oublié ?
+                </Link>
+              </p>
             </div>
           </>
         )}
