@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Calculator, Loader2, Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { viderCache } from "@/lib/vider-cache";
 
 type Lot = { id: number; nom: string; entreprise_id: number | null; poids: number };
 type Entreprise = { id: number; nom: string };
@@ -28,7 +29,10 @@ function useEnregistrement() {
     const erreur = await action();
     setEnvoi(false);
     setMessage(erreur ? `Erreur : ${erreur}` : succes);
-    if (!erreur) router.refresh();
+    if (!erreur) {
+      await viderCache("referentiel", "chantiers");
+      router.refresh();
+    }
   };
   return { envoi, message, executer };
 }

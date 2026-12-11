@@ -4,6 +4,7 @@ import { Fragment, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarPlus, Loader2, MapPin, Pencil, Search } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { viderCache } from "@/lib/vider-cache";
 import { LIBELLES_LATRINES, type TypeLatrines } from "@/lib/constants";
 
 export type SiteAdmin = {
@@ -213,6 +214,7 @@ function EditionSite({ site, fermer }: { site: SiteAdmin; fermer: () => void }) 
       .eq("id", site.id);
     setEnvoi(false);
     if (error) return setErreur(error.message);
+    await viderCache("chantiers");
     router.refresh();
     fermer();
   }
@@ -320,6 +322,7 @@ function ImportDates({ sites, fermer }: { sites: SiteAdmin[]; fermer: () => void
     setMessage(erreurs.length ? `Erreur : ${erreurs[0]}` : `${analyse.valides.length} date(s) de début enregistrée(s).`);
     if (!erreurs.length) {
       setTexte("");
+      await viderCache("chantiers");
       router.refresh();
     }
   }

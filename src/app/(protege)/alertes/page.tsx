@@ -1,5 +1,6 @@
 import { exigerRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { requeteEnCache, TAGS_CACHE } from "@/lib/cache";
 import { chargerReferentielCalcul } from "@/lib/formulaires/chargement";
 import { dateLongue } from "@/lib/tableau-de-bord/calculs";
 import {
@@ -27,9 +28,14 @@ export default async function PageAlertes({
   await exigerRole(["ug", "admin"]);
   const supabase = createClient();
   const [{ data: sites, error }, { data: lots }, { data: lotsMoe }, { parametres }] = await Promise.all([
-    supabase.from("chantierci_v_etat_sites").select(COLONNES_ALERTES).order("code").range(0, 999),
-    supabase.from("chantierci_lots").select("id, nom, entreprise:chantierci_entreprises(nom)").order("id"),
-    supabase.from("chantierci_lots_moe").select("id, nom, regions").order("id"),
+    // UG et admin voient tous les sites : données communes, en cache serveur (src/lib/cache.ts).
+    requeteEnCache("etat-sites-alertes", TAGS_CACHE.chantiers, () =>
+      supabase.from("chantierci_v_etat_sites").select(COLONNES_ALERTES).order("code").range(0, 999)
+    ),
+    requeteEnCache("lots-entreprises", TAGS_CACHE.referentiel, () =>
+      supabase.from("chantierci_lots").select("id, nom, entreprise:chantierci_entreprises(nom)").order("id")
+    ),
+    requeteEnCache("lots-moe", TAGS_CACHE.referentiel, () => supabase.from("chantierci_lots_moe").select("id, nom, regions").order("id")),
     chargerReferentielCalcul(supabase),
   ]);
   const p = parametresAlertes(parametres);
