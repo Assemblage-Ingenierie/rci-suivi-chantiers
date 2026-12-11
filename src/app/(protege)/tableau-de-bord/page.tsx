@@ -1,5 +1,6 @@
 import { exigerRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { requeteEnCache, TAGS_CACHE } from "@/lib/cache";
 import { chargerReferentielCalcul } from "@/lib/formulaires/chargement";
 import { COLONNES_SITES, dateLongue, type SiteTableau } from "@/lib/tableau-de-bord/calculs";
 import { alertesSite, nbCritiques, parametresAlertes } from "@/lib/alertes/regles";
@@ -25,12 +26,15 @@ export default async function PageTableauDeBord() {
     { data: evolution, error: erreurEvolution },
     { data: remplissage },
   ] = await Promise.all([
-      supabase.from("chantierci_v_etat_sites").select(COLONNES_SITES.tableau).order("code").range(0, 999),
-      supabase.from("chantierci_lots").select("id, nom, poids").order("id"),
-      supabase.from("chantierci_lots_moe").select("id, nom, regions").order("id"),
+      // UG et admin voient tous les sites : données communes, en cache serveur (src/lib/cache.ts).
+      requeteEnCache("etat-sites-tableau", TAGS_CACHE.chantiers, () =>
+        supabase.from("chantierci_v_etat_sites").select(COLONNES_SITES.tableau).order("code").range(0, 999)
+      ),
+      requeteEnCache("lots-poids", TAGS_CACHE.referentiel, () => supabase.from("chantierci_lots").select("id, nom, poids").order("id")),
+      requeteEnCache("lots-moe", TAGS_CACHE.referentiel, () => supabase.from("chantierci_lots_moe").select("id, nom, regions").order("id")),
       chargerReferentielCalcul(supabase),
-      supabase.rpc("chantierci_evolution_avancement", { p_lot_moe: null }),
-      supabase.rpc("chantierci_remplissage", { p_semaines: NB_SEMAINES }),
+      requeteEnCache("evolution-tous", TAGS_CACHE.chantiers, () => supabase.rpc("chantierci_evolution_avancement", { p_lot_moe: null })),
+      requeteEnCache("remplissage", TAGS_CACHE.chantiers, () => supabase.rpc("chantierci_remplissage", { p_semaines: NB_SEMAINES })),
     ]);
 
   const aJour = new Date().toISOString().slice(0, 10);

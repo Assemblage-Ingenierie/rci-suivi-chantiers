@@ -1,5 +1,6 @@
 import { exigerRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { requeteEnCache, TAGS_CACHE } from "@/lib/cache";
 import { GaleriePhotos, type PhotoGalerie, type SiteGalerie } from "@/components/photos/GaleriePhotos";
 import { MARQUE } from "@/theme/marque";
 import { PLANS_MASSE } from "@/lib/documentation";
@@ -32,7 +33,9 @@ export default async function PagePhotos({ searchParams }: { searchParams: { du?
       .eq("actif", true)
       .order("code")
       .range(0, 999),
-    supabase.from("chantierci_lots").select("id, nom, entreprise:chantierci_entreprises(nom)").order("id"),
+    requeteEnCache("lots-entreprises", TAGS_CACHE.referentiel, () =>
+      supabase.from("chantierci_lots").select("id, nom, entreprise:chantierci_entreprises(nom)").order("id")
+    ),
   ]);
 
   // Photos de la période (date de la visite), par pages de 1 000.

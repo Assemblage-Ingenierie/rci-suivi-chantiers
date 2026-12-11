@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { exigerRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
+import { requeteEnCache, TAGS_CACHE } from "@/lib/cache";
 import { chargerReferentielCalcul } from "@/lib/formulaires/chargement";
 import { corpsEtatSites, type SegmentCorpsEtat } from "@/lib/formulaires/avancement";
 import { MARQUE } from "@/theme/marque";
@@ -24,8 +25,12 @@ export default async function PageSites() {
       .select("id, code, nom, region, departement, localite, zone, electricite, type_latrines, lot_id, lot_moe_id, a_verifier")
       .order("code")
       .range(0, 999),
-    supabase.from("chantierci_lots").select("id, nom, entreprise:chantierci_entreprises(nom)").order("id"),
-    supabase.from("chantierci_v_etat_sites").select("id, moe_avancement, moe_statut, moe_date, moe_postes").range(0, 999),
+    requeteEnCache("lots-entreprises", TAGS_CACHE.referentiel, () =>
+      supabase.from("chantierci_lots").select("id, nom, entreprise:chantierci_entreprises(nom)").order("id")
+    ),
+    requeteEnCache("etat-sites-liste", TAGS_CACHE.chantiers, () =>
+      supabase.from("chantierci_v_etat_sites").select("id, moe_avancement, moe_statut, moe_date, moe_postes").range(0, 999)
+    ),
     chargerReferentielCalcul(supabase),
   ]);
   const etatParSite = new Map((etats ?? []).map((e) => [e.id, e]));
