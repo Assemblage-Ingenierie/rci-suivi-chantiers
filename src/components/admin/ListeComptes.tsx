@@ -1,11 +1,12 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
-import { Pencil, Search } from "lucide-react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { KeyRound, Pencil, Search } from "lucide-react";
 import { LIBELLES_ROLES, type RoleUtilisateur } from "@/lib/constants";
 import { ORDRE_PROFILS } from "@/lib/profils";
 import { ActionsCompte } from "./ActionsCompte";
 import { EditionCompte } from "./EditionCompte";
+import { NouveauPinCstc } from "./NouveauPinCstc";
 
 export type CompteAdmin = {
   id: string;
@@ -33,6 +34,11 @@ export function ListeComptes({ comptes, moi }: { comptes: CompteAdmin[]; moi: st
   const [statut, setStatut] = useState("");
   const [recherche, setRecherche] = useState("");
   const [edite, setEdite] = useState<string | null>(null);
+  const [pinPour, setPinPour] = useState<string | null>(null);
+  const refPin = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (pinPour) refPin.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [pinPour]);
 
   const parRole = useMemo(() => {
     const m = new Map<string, number>();
@@ -47,6 +53,8 @@ export function ListeComptes({ comptes, moi }: { comptes: CompteAdmin[]; moi: st
       .filter((c) => (!role || c.role === role) && (!statut || c.statut === statut) && (!q || `${c.nom} ${c.connexion}`.toLowerCase().includes(q)))
       .sort((a, b) => ordre(a.statut) - ordre(b.statut) || (a.nom || a.connexion).localeCompare(b.nom || b.connexion, "fr"));
   }, [comptes, role, statut, recherche]);
+
+  const comptePin = pinPour ? comptes.find((c) => c.id === pinPour) : undefined;
 
   return (
     <div className="space-y-3">
@@ -84,6 +92,12 @@ export function ListeComptes({ comptes, moi }: { comptes: CompteAdmin[]; moi: st
           </span>
         </label>
       </div>
+
+      {comptePin && (
+        <div ref={refPin} className="carte overflow-hidden">
+          <NouveauPinCstc key={comptePin.id} compte={comptePin} fermer={() => setPinPour(null)} />
+        </div>
+      )}
 
       <div className="carte overflow-x-auto">
         <table className="w-full min-w-[52rem] text-left text-sm">
@@ -130,10 +144,25 @@ export function ListeComptes({ comptes, moi }: { comptes: CompteAdmin[]; moi: st
                     {c.id !== moi && (
                       <button
                         type="button"
-                        onClick={() => setEdite(edite === c.id ? null : c.id)}
+                        onClick={() => {
+                          setPinPour(null);
+                          setEdite(edite === c.id ? null : c.id);
+                        }}
                         className="inline-flex items-center gap-1 rounded-champ px-2 py-0.5 text-xs font-semibold text-accent ring-1 ring-bordure hover:bg-surface-2"
                       >
                         <Pencil className="h-3 w-3" /> Modifier
+                      </button>
+                    )}
+                    {c.role === "cstc" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEdite(null);
+                          setPinPour(pinPour === c.id ? null : c.id);
+                        }}
+                        className="inline-flex items-center gap-1 whitespace-nowrap rounded-champ px-2 py-0.5 text-xs font-semibold text-accent ring-1 ring-bordure hover:bg-surface-2"
+                      >
+                        <KeyRound className="h-3 w-3" /> Nouveau PIN
                       </button>
                     )}
                   </span>

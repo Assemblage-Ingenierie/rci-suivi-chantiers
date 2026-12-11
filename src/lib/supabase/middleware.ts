@@ -1,8 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-/** Routes accessibles sans session. */
-const ROUTES_PUBLIQUES = ["/connexion", "/inscription"];
+/** Routes accessibles sans session (une session renvoie vers l'accueil). */
+const ROUTES_PUBLIQUES = ["/connexion", "/inscription", "/mot-de-passe-oublie"];
+/** Routes accessibles avec ou sans session : retour des liens reçus par e-mail. */
+const ROUTES_LIBRES = ["/auth/"];
 
 /**
  * Rafraîchit la session Supabase (pattern officiel @supabase/ssr) et applique
@@ -39,6 +41,8 @@ export async function updateSession(request: NextRequest) {
   // au serveur d'authentification à chaque page, contrairement à getUser().
   const { data } = await supabase.auth.getClaims();
   const user = data?.claims?.sub ? data.claims : null;
+
+  if (ROUTES_LIBRES.some((p) => request.nextUrl.pathname.startsWith(p))) return supabaseResponse;
 
   const cheminPublic = ROUTES_PUBLIQUES.some((p) =>
     request.nextUrl.pathname.startsWith(p)

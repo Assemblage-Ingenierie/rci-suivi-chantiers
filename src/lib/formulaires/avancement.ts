@@ -93,6 +93,35 @@ export function corpsEtatSites(
     .map(({ code, libelle, montant, realise }) => ({ code, libelle, montant, realise }));
 }
 
+/** Nombre de sites [terminés, en cours, pas commencés] pour chaque corps d'état (clé : code). */
+export type StadesCorpsEtat = Record<string, [number, number, number]>;
+
+/**
+ * Stade de chaque corps d'état sur un ensemble de sites : terminé (≥ 99,5 %),
+ * en cours, ou pas commencé (≤ 0,5 % ; un site sans rapport MOE compte ici).
+ * Un corps d'état absent d'un site (aucun poste chiffré) n'est pas compté.
+ */
+export function stadesCorpsEtat(sites: (SiteCalcul & { postes: unknown })[], postes: PosteDef[]): StadesCorpsEtat {
+  const res: StadesCorpsEtat = {};
+  for (const s of sites) {
+    const parCorps = new Map<string, { montant: number; realise: number }>();
+    for (const { p, v } of postesDuSite(postes, s, s.postes as ValeursPostes | null)) {
+      if (!p.corps_etat || !p.poids) continue;
+      const c = parCorps.get(p.corps_etat) ?? { montant: 0, realise: 0 };
+      c.montant += p.poids;
+      c.realise += (p.poids * borne(v)) / 100;
+      parCorps.set(p.corps_etat, c);
+    }
+    for (const [code, c] of parCorps) {
+      if (!c.montant) continue;
+      const pct = (100 * c.realise) / c.montant;
+      const ligne = (res[code] ??= [0, 0, 0]);
+      ligne[pct >= 99.5 ? 0 : pct <= 0.5 ? 2 : 1]++;
+    }
+  }
+  return res;
+}
+
 export function formatPourcent(v: number | null | undefined): string {
   if (v === null || v === undefined) return "—";
   return `${Number.isInteger(v) ? v : v.toFixed(1).replace(".", ",")} %`;
