@@ -70,6 +70,35 @@ test utilisées par les scripts ont été fermées.
 4. **Alléger les pages** (côté application) : mettre en cache les données de référence (lots, postes, corps d'état,
    paramètres) pour réduire le nombre de requêtes en base par page.
 
+## Après mise en cache (même jour, fin d'après-midi)
+
+Cache serveur des données communes (commit 93f8631), mêmes conditions que la phase 1 :
+
+| Utilisateurs | Avant : erreurs / médiane / 95 % | Après : erreurs / médiane / 95 % |
+|---:|---|---|
+| 100 | 1 % / 1,0 s / 24 s | 6,8 % / 0,9 s / 30 s |
+| 200 | 0 % / 0,6 s / 3,7 s | 0 % / 0,6 s / 14 s |
+
+- Les pages UG mises en cache sont plus rapides en temps normal (tableau de bord à 200 utilisateurs : médiane
+  0,55 s au lieu de 1,3 s ; suivi : 0,67 s au lieu de 1,0 s).
+- Mais les blocages de 10 à 30 s se sont multipliés et touchent **toutes** les pages, y compris `/cstc`, qui ne fait
+  presque aucune requête : la cause n'est pas le volume de requêtes de l'application, mais la machine Supabase gratuite
+  qui se met par moments à l'arrêt. Hypothèse la plus probable : crédits de processeur ou d'accès disque « en rafale »
+  de la petite machine épuisés par les tests du matin (à vérifier dans Supabase → Reports → Database).
+- Conclusion inchangée et renforcée : **passer Supabase sur une offre payante** (machine dédiée) avant le déploiement ;
+  le cache reste utile mais ne règle pas ce plafond.
+
+### Cause confirmée par les métriques Supabase (Reports → Database, 15 h 31 – 16 h 31)
+
+- **Mémoire : 1,89 Go engagés pour 1,4 Go disponibles (alerte « SEVERE »), en permanence, même au repos.**
+  La machine gratuite manque de mémoire vive et déborde sur le disque (« swap »).
+- **Pendant le test, processeur à 86 % en attente du disque (IOwait)**, seulement 3 % de calcul utile : la base ne calcule
+  pas trop, elle attend le disque, faute de mémoire.
+- Réseau négligeable (moins de 1 Mo/s).
+
+**Recommandation : offre Supabase Pro avec une machine d'au moins 2 Go de mémoire (« Small »)**, la mémoire engagée
+au repos dépassant déjà 1,9 Go. Refaire ensuite ces tests pour mesurer le nouveau plafond.
+
 ## Limites du test
 
 Un seul ordinateur et une seule adresse IP, depuis la France (ni la latence ni la 3G de Côte d'Ivoire) ; compression des
